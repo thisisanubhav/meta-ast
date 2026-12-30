@@ -39,18 +39,19 @@ fn resolve_ruby_candidate(path: PathBuf) -> Option<PathBuf> {
 /// folding the specifier's own `.`/`..` components lexically.
 ///
 /// `..` pops the trailing component whenever that component is `Normal`, so a
-/// specifier climbs through `source_dir`'s path segments the way
-/// `std::fs::canonicalize` would, but without touching the file system (which
-/// preserves the macOS `/var` -> `/private/var` overlay parity `canonicalize`
-/// breaks). Nothing clamps the climb at `source_dir` or `project_root`: a `..`
-/// stops only at a non-`Normal` boundary — a root, a leading `.`/`..`, or an
-/// empty path — where it is pushed literally instead. A specifier with enough
-/// `..` therefore climbs out of the project tree, where it matches no
-/// discovered file and so contributes no import edge.
+/// specifier climbs through `source_dir`'s path segments. The fold is purely
+/// lexical: unlike `canonicalize` it resolves no symlinks and never touches the
+/// file system, which keeps the macOS `/var` -> `/private/var` overlay parity
+/// that `canonicalize` breaks. Nothing clamps the climb at `source_dir` or
+/// `project_root`: a `..` stops only at a non-`Normal` boundary — a root, a
+/// leading `.`/`..`, or an empty path — where it is pushed literally instead.
+/// A specifier with enough `..` therefore climbs out of the project tree, where
+/// an existing file still resolves and lands as an external node, while a
+/// missing one yields no import edge at all.
 ///
-/// Folding is what lets a resolved require match a discovered file: `Path`
-/// equality folds an interior `.` but never a `..`, so an unfolded `..` would
-/// make the graph builder's path lookup miss and misfile the import as an
+/// Folding is what lets a require inside the tree match a discovered file:
+/// `Path` equality folds an interior `.` but never a `..`, so an unfolded `..`
+/// would make the graph builder's path lookup miss and misfile the import as an
 /// external node. The loop keeps the lexical form discovery produced for
 /// `source_dir` (for example a leading `./` under a relative root), so the
 /// folded result lines up with the discovered file paths.
